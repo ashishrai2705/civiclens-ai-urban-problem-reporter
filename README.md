@@ -1,11 +1,8 @@
+# CivicLens – AI Urban Problem Reporter for India
 
-  # Website creation
+A civic technology platform where citizens report infrastructure issues like potholes, garbage, broken streetlights, and waterlogging.
 
-  This is a code bundle for Website creation. The original project is available at https://www.figma.com/design/lrpvGOhhlluon8E0iuUtcB/Website-creation.
-
-  ## Running the code
-
-  Run `npm i` to install the dependencies.
-
-  Run `npm run dev` to start the development server.
-  
+## Tech Stack
+* **Frontend**: React + Vite + Tailwind 
+* **Backend**: FastAPI
+* **Database**: Supabase PostgreSQL

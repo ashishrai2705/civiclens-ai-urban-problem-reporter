@@ -1,8 +1,7 @@
-import React, { useState } from 'react';
+import { useState } from 'react';
 import { motion } from 'motion/react';
-import { Card } from '../components/ui/Card';
-import { Badge } from '../components/ui/Badge';
-import { MapPin, Star, TrendingUp, Award, Trophy } from 'lucide-react';
+import { Card } from '../components/ui/card';
+import { MapPin, TrendingUp, Award, Trophy } from 'lucide-react';
 import { useCity } from '../context/CityContext';
 import { AnimatedCounter } from '../components/AnimatedCounter';
 
@@ -29,7 +28,7 @@ const BADGE_COLORS: Record<string, string> = {
   'Local Reporter': 'bg-purple-100 text-purple-700 border-purple-200',
 };
 
-export function Leaderboard() {
+export default function Leaderboard() {
   const { city } = useCity();
   const [filter, setFilter] = useState<'global' | 'city'>('global');
   const displayed = filter === 'city' ? LEADERBOARD_DATA.filter(l => l.city === city).slice(0, 5) : LEADERBOARD_DATA;

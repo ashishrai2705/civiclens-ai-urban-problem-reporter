@@ -1,8 +1,8 @@
-import React, { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
-import { MapPin, Clock, Wifi, TrendingUp } from 'lucide-react';
-import { Badge } from './ui/Badge';
-import { Card } from './ui/Card';
+import { MapPin, Clock, Wifi } from 'lucide-react';
+import { Badge } from './ui/badge';
+import { api, BACKEND_ORIGIN } from '../api/api';
 
 // ─── Feed Item Type ──────────────────────────────────────────────────────────
 
@@ -32,13 +32,6 @@ const SEED_ITEMS: Omit<FeedItem, 'id' | 'minutesAgo'>[] = [
 
 // ─── New report generation ────────────────────────────────────────────────────
 
-let nextId = 100;
-
-function generateItem(): FeedItem {
-  const seed = SEED_ITEMS[Math.floor(Math.random() * SEED_ITEMS.length)];
-  return { ...seed, id: nextId++, minutesAgo: 0 };
-}
-
 // ─── Main component ───────────────────────────────────────────────────────────
 
 interface LiveCivicFeedProps {
@@ -47,12 +40,44 @@ interface LiveCivicFeedProps {
 }
 
 export function LiveCivicFeed({ compact = false, maxItems = 6 }: LiveCivicFeedProps) {
-  const [items, setItems] = useState<FeedItem[]>(() =>
+  const [items, setItems] = useState<any[]>(() =>
     SEED_ITEMS.slice(0, maxItems).map((s, i) => ({ ...s, id: i, minutesAgo: i * 4 + 2 }))
   );
   const [isLive, setIsLive] = useState(true);
   const [newCount, setNewCount] = useState(0);
   const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
+
+  const fetchLive = async () => {
+    try {
+      const liveData = await api.getLiveReports(maxItems);
+      if (liveData.length > 0) {
+        setItems(prevItems => {
+          const newItems = liveData.map((r: typeof liveData[number]) => ({
+            id: r.id,
+            city: r.city,
+            location: r.city,
+            issueType: r.issue_type,
+            status: r.status === 'in_progress' ? 'In Progress' : r.status === 'resolved' ? 'Resolved' : 'Reported',
+            severity: r.severity === 'high' || r.severity === 'critical' ? 'critical' : r.severity === 'low' ? 'minor' : 'moderate',
+            minutesAgo: Math.max(0, Math.floor((new Date().getTime() - new Date(r.created_at).getTime()) / 60000)),
+            image: r.image_url ? `${BACKEND_ORIGIN}${r.image_url}` : 'https://images.unsplash.com/photo-1515162816999-a0c47dc192f7?auto=format&fit=crop&q=60&w=400'
+          }));
+          
+          if (prevItems.length > 0 && newItems.length > 0 && prevItems[0].id !== newItems[0].id && typeof prevItems[0].id !== 'number') {
+            setNewCount(n => n + 1);
+            setTimeout(() => setNewCount(n => Math.max(0, n - 1)), 4000);
+          }
+          return newItems;
+        });
+      }
+    } catch(e) {
+      console.error(e);
+    }
+  };
+
+  useEffect(() => {
+    fetchLive();
+  }, []);
 
   // Tick existing items' age
   useEffect(() => {
@@ -62,14 +87,11 @@ export function LiveCivicFeed({ compact = false, maxItems = 6 }: LiveCivicFeedPr
     return () => clearInterval(tick);
   }, []);
 
-  // Simulate incoming reports
+  // Poll for incoming reports
   useEffect(() => {
     if (!isLive) { if (timerRef.current) clearInterval(timerRef.current); return; }
     timerRef.current = setInterval(() => {
-      const newItem = generateItem();
-      setItems(prev => [newItem, ...prev].slice(0, maxItems));
-      setNewCount(n => n + 1);
-      setTimeout(() => setNewCount(n => Math.max(0, n - 1)), 4000);
+      fetchLive();
     }, 12000);
     return () => { if (timerRef.current) clearInterval(timerRef.current); };
   }, [isLive, maxItems]);

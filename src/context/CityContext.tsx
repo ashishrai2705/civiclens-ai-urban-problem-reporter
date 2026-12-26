@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useState, ReactNode } from 'react';
+import { createContext, useContext, useState, ReactNode } from 'react';
 
 export type City = 'Delhi' | 'Mumbai' | 'Bangalore' | 'Kolkata' | 'Jaipur' | 'Varanasi' | 'Hyderabad' | 'Chennai' | 'Ahmedabad' | 'Pune';
 

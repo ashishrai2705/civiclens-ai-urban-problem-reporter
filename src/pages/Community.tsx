@@ -1,14 +1,21 @@
-import React, { useState } from 'react';
-import { Card } from '../components/ui/Card';
-import { Badge } from '../components/ui/Badge';
-import { useCity, CITIES } from '../context/CityContext';
-import { MapPin, ArrowRight, Clock, ShieldCheck, Filter, Search, SlidersHorizontal } from 'lucide-react';
+import { useState, useEffect } from 'react';
+import { Card } from '../components/ui/card';
+import { Badge } from '../components/ui/badge';
+import { useCity } from '../context/CityContext';
+import { MapPin, ArrowRight, Clock, ShieldCheck, Loader2 } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 import { BeforeAfterSlider } from '../components/BeforeAfterSlider';
-import { cn } from '../components/ui/Button';
+import { cn } from '../components/ui/button';
 import { LiveCivicFeed } from '../components/LiveCivicFeed';
+import { api, BACKEND_ORIGIN } from '../api/api';
+import { reportsAPI } from '../api/client';
+import { useAuth } from '../context/AuthContext';
+import { toast } from 'sonner';
 
-const FEED_ITEMS = [
+const formatLabel = (val: string) =>
+  val.replace(/_/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase());
+
+const MOCK_FALLBACK_FEED_ITEMS = [
   {
     id: 1,
     issue: 'Structural Damage — Main Arterial Road',
@@ -107,26 +114,85 @@ const getStatusBadge = (status: string) => {
 const CATEGORY_OPTIONS = ['All', 'Pothole', 'Garbage', 'Broken Streetlight', 'Water Leakage', 'Drainage Problem', 'Road Damage', 'Waterlogging'];
 const SORT_OPTIONS = ['Latest', 'Most Voted', 'Critical First'];
 
-export function Community() {
+export default function Community() {
   const { city } = useCity();
+  const { isAuthenticated } = useAuth();
   const [activeTab, setActiveTab] = useState('Latest');
   const [categoryFilter, setCategoryFilter] = useState('All');
-  const [showBeforeAfter, setShowBeforeAfter] = useState<number | null>(null);
-  const [localVotes, setLocalVotes] = useState<Record<number, boolean>>({});
+  const [showBeforeAfter, setShowBeforeAfter] = useState<string | null>(null);
+  const [localVotes, setLocalVotes] = useState<Record<string, boolean>>({});
+  
+  const [feedItems, setFeedItems] = useState<any[]>(MOCK_FALLBACK_FEED_ITEMS);
+  const [loading, setLoading] = useState(true);
 
-  const sortedItems = [...FEED_ITEMS].sort((a, b) => {
+  useEffect(() => {
+    let mounted = true;
+    setLoading(true);
+    api.getReports({ city })
+      .then(data => {
+        if (mounted) {
+          if (data.reports.length > 0) {
+            setFeedItems(data.reports.map((r: typeof data.reports[number]) => ({
+              id: r.id,
+              issue: `${formatLabel(r.issue_type)} — ${r.locality || r.city}`,
+              category: formatLabel(r.issue_type),
+              location: r.locality || r.city,
+              city: r.city,
+              time: new Date(r.created_at).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' }),
+              status: formatLabel(r.status),
+              severity: r.severity === 'high' ? 'critical' : r.severity === 'medium' ? 'moderate' : r.severity,
+              votes: r.upvote_count,
+              image: r.image_url ? `${BACKEND_ORIGIN}${r.image_url}` : 'https://images.unsplash.com/photo-1515162816999-a0c47dc192f7?auto=format&fit=crop&q=80&w=600',
+              isResolved: r.status === 'resolved',
+              isReal: true,
+            })));
+          } else {
+            setFeedItems(MOCK_FALLBACK_FEED_ITEMS);
+          }
+          setLoading(false);
+        }
+      })
+      .catch(err => {
+        console.error(err);
+        if (mounted) setLoading(false);
+      });
+    return () => { mounted = false; };
+  }, [city]);
+
+  const sortedItems = [...feedItems].sort((a, b) => {
     if (activeTab === 'Most Voted') return b.votes - a.votes;
     if (activeTab === 'Critical First') {
-      const order = { critical: 0, moderate: 1, low: 2 };
+      const order = { critical: 0, moderate: 1, low: 2, minor: 2 };
       return (order[a.severity as keyof typeof order] ?? 2) - (order[b.severity as keyof typeof order] ?? 2);
     }
-    return a.id - b.id; // Latest default
+    return String(a.id) > String(b.id) ? -1 : 1;
   });
 
-  const displayItems = categoryFilter === 'All' ? sortedItems : sortedItems.filter(i => i.category === categoryFilter);
+  const displayItems = categoryFilter === 'All' ? sortedItems : sortedItems.filter(i => 
+    i.category.toLowerCase().replace('_', ' ') === categoryFilter.toLowerCase() || i.category === categoryFilter
+  );
 
-  const handleVote = (id: number) => {
-    setLocalVotes(prev => ({ ...prev, [id]: !prev[id] }));
+  const handleVote = async (item: any) => {
+    const id = String(item.id);
+    const alreadyVoted = !!localVotes[id];
+
+    if (item.isReal && isAuthenticated) {
+      try {
+        const res = alreadyVoted
+          ? await reportsAPI.removeUpvote(id)
+          : await reportsAPI.upvote(id);
+        setFeedItems(prev => prev.map(f => f.id === item.id ? { ...f, votes: res.data.upvote_count } : f));
+        setLocalVotes(prev => ({ ...prev, [id]: !alreadyVoted }));
+      } catch (err: any) {
+        toast.error(err?.response?.data?.detail || 'Failed to update vote');
+      }
+      return;
+    }
+
+    if (item.isReal && !isAuthenticated) {
+      toast.info('Sign in to persist your upvote.');
+    }
+    setLocalVotes(prev => ({ ...prev, [id]: !alreadyVoted }));
   };
 
   return (
@@ -173,6 +239,11 @@ export function Community() {
 
       {/* Static Feed */}
       <div className="space-y-4">
+        {loading ? (
+          <div className="flex justify-center py-20">
+            <Loader2 className="w-8 h-8 text-emerald-500 animate-spin" />
+          </div>
+        ) : (
         <AnimatePresence mode="popLayout">
           {displayItems.map((item, idx) => (
             <motion.div
@@ -242,16 +313,16 @@ export function Community() {
 
                   <div className="mt-auto pt-3 border-t border-slate-100 flex items-center justify-between">
                     <button
-                      onClick={() => handleVote(item.id)}
+                      onClick={() => handleVote(item)}
                       className={cn(
                         'flex items-center gap-1.5 text-xs font-semibold px-3 py-1.5 rounded-lg border transition-all',
-                        localVotes[item.id]
+                        localVotes[String(item.id)]
                           ? 'bg-teal-50 text-teal-700 border-teal-200'
                           : 'bg-white/50 text-slate-500 border-slate-200 hover:border-teal-200 hover:text-teal-600'
                       )}
                     >
-                      <span>{localVotes[item.id] ? '+1' : '+'}</span>
-                      <span>{item.votes + (localVotes[item.id] ? 1 : 0)} votes</span>
+                      <span>{localVotes[String(item.id)] ? '+1' : '+'}</span>
+                      <span>{item.isReal ? item.votes : item.votes + (localVotes[String(item.id)] ? 1 : 0)} votes</span>
                     </button>
                     <button className="flex items-center gap-1 text-xs font-semibold text-slate-700 hover:text-emerald-600 transition-colors uppercase tracking-wider">
                       View Details <ArrowRight className="w-3.5 h-3.5" />
@@ -262,6 +333,7 @@ export function Community() {
             </motion.div>
           ))}
         </AnimatePresence>
+        )}
       </div>
     </div>
   );

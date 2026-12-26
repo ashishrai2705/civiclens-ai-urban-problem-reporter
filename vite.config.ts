@@ -1,7 +1,10 @@
 import { defineConfig } from 'vite'
-import path from 'path'
+import path, { dirname } from 'path'
+import { fileURLToPath } from 'url'
 import tailwindcss from '@tailwindcss/vite'
 import react from '@vitejs/plugin-react'
+
+const __dirname = dirname(fileURLToPath(import.meta.url))
 
 export default defineConfig({
   plugins: [
@@ -15,6 +18,10 @@ export default defineConfig({
       // Alias @ to the src directory
       '@': path.resolve(__dirname, './src'),
     },
+  },
+
+  server: {
+    open: true, // auto-open in default browser (Brave)
   },
 
   // File types to support raw imports. Never add .css, .tsx, or .ts files to this.

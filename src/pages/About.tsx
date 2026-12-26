@@ -1,7 +1,6 @@
-import React from 'react';
 import { motion } from 'motion/react';
-import { Card } from '../components/ui/Card';
-import { Button } from '../components/ui/Button';
+import { Card } from '../components/ui/card';
+import { Button } from '../components/ui/button';
 import { Globe, Cpu, BarChart2, ShieldCheck, Users, Map, ArrowRight, Code2, Layers, Zap } from 'lucide-react';
 import { Link } from 'react-router';
 
@@ -52,7 +51,7 @@ const IMPACT_NUMBERS = [
   { value: '72%', label: 'Avg Resolution Rate' },
 ];
 
-export function About() {
+export default function About() {
   return (
     <div className="max-w-4xl mx-auto pb-20 space-y-16">
       {/* Hero */}

@@ -1,12 +1,11 @@
-import React from 'react';
 import { motion } from 'motion/react';
-import { Card } from './ui/Card';
+import { Card } from './ui/card';
 import {
   TrendingUp, TrendingDown, Minus, CloudRain,
   AlertTriangle, BarChart3, Brain, ArrowUpRight
 } from 'lucide-react';
-import { Badge } from './ui/Badge';
-import { cn } from './ui/Button';
+import { Badge } from './ui/badge';
+import { cn } from './ui/button';
 
 // ─── Prediction Data ──────────────────────────────────────────────────────────
 

@@ -1,5 +1,5 @@
-import React, { HTMLAttributes, forwardRef } from 'react';
-import { cn } from './Button';
+import { HTMLAttributes, forwardRef } from 'react';
+import { cn } from './button';
 
 interface CardProps extends HTMLAttributes<HTMLDivElement> {
   glass?: boolean;

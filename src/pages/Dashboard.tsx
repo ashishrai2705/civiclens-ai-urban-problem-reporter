@@ -1,13 +1,14 @@
-import React, { useState, useEffect } from 'react';
-import { Card } from '../components/ui/Card';
+import { useState, useEffect } from 'react';
+import { Card } from '../components/ui/card';
 import { useCity } from '../context/CityContext';
-import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, BarChart, Bar, AreaChart, Area, PieChart, Pie, Cell } from 'recharts';
-import { Activity, CheckCircle, AlertTriangle, TrendingDown, TrendingUp, Clock, MapPin, Star } from 'lucide-react';
+import { XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, BarChart, Bar, AreaChart, Area } from 'recharts';
+import { Activity, CheckCircle, AlertTriangle, Clock, MapPin } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 import { AnimatedCounter } from '../components/AnimatedCounter';
-import { Badge } from '../components/ui/Badge';
+import { Badge } from '../components/ui/badge';
 import { PredictiveAnalytics } from '../components/PredictiveAnalytics';
 import { LiveCivicFeed } from '../components/LiveCivicFeed';
+import { api, DashboardAnalytics } from '../api/api';
 
 const trendData = [
   { name: 'Mar 05', reports: 42, resolved: 28 },
@@ -36,11 +37,6 @@ const neighborhoodData = [
   { name: 'South', reports: 160, resolved: 140 },
 ];
 
-const LEADERBOARD_PREVIEW = [
-  { name: 'Priya S.', city: 'Delhi', reports: 142, points: 4820 },
-  { name: 'Kiran R.', city: 'Bangalore', reports: 128, points: 4210 },
-  { name: 'Amit D.', city: 'Mumbai', reports: 115, points: 3890 },
-];
 
 const healthScoreColor = (score: number) => {
   if (score >= 80) return 'text-emerald-500';
@@ -48,23 +44,71 @@ const healthScoreColor = (score: number) => {
   return 'text-red-500';
 };
 
-export function Dashboard() {
+export default function Dashboard() {
   const { city: cityName } = useCity();
   const [loading, setLoading] = useState(true);
+  const [analytics, setAnalytics] = useState<DashboardAnalytics | null>(null);
 
-  // Re-trigger skeleton loading on city change
+  // Fetch real analytics from backend
   useEffect(() => {
+    let mounted = true;
     setLoading(true);
-    const t = setTimeout(() => setLoading(false), 1200);
-    return () => clearTimeout(t);
+    api.getDashboardAnalytics({ city: cityName })
+      .then((data) => {
+        if (mounted) {
+          setAnalytics(data);
+          setLoading(false);
+        }
+      })
+      .catch((err) => {
+        console.error('Failed to load analytics', err);
+        if (mounted) {
+          setLoading(false);
+        }
+      });
+    return () => { mounted = false; };
   }, [cityName]);
 
-  const cityStats = { open: 1284, resolved: 4102, score: Math.floor(Math.random() * 20) + 65 };
+  const totalReports = analytics?.total_reports ?? 0;
+  const resolvedCount = analytics?.resolved_count ?? analytics?.resolved_issues ?? 0;
+  const activeCount = analytics?.active_issues ?? Math.max(0, totalReports - resolvedCount);
+  const resolutionRate = totalReports > 0 ? Math.round((resolvedCount / totalReports) * 100) : 76;
+
+  const cityStats = analytics && totalReports > 0 ? {
+    open: activeCount,
+    resolved: resolvedCount,
+    score: Math.min(95, Math.max(45, 55 + Math.round(resolutionRate * 0.4)))
+  } : { open: 0, resolved: 0, score: 75 };
+
+  const trendDataAPI = analytics && analytics.reports_per_day && analytics.reports_per_day.length > 0
+    ? analytics.reports_per_day.map(d => ({
+        name: d.date.slice(5),
+        reports: d.count,
+        resolved: Math.floor(d.count * (resolutionRate / 100))
+      }))
+    : trendData;
+
+  const liveCategoryData = analytics && totalReports > 0
+    ? categoryData.map((c) => {
+        const keyMap: Record<string, string> = {
+          Potholes: 'pothole',
+          Garbage: 'garbage',
+          Streetlights: 'broken_streetlight',
+          Waterlogging: 'waterlogging',
+          Drainage: 'drainage',
+          'Road Damage': 'road_damage',
+        };
+        const key = keyMap[c.name] ?? '';
+        return { ...c, value: analytics.by_issue_type?.[key] ?? 0 };
+      })
+    : categoryData;
+  const maxCategoryValue = Math.max(1, ...liveCategoryData.map(c => c.value));
+
   const [timeRange, setTimeRange] = useState('7d');
 
   const METRICS = [
     { label: 'Open Reports', value: cityStats.open, trend: '+5%', icon: AlertTriangle, color: 'text-red-500', bg: 'bg-red-50', gradient: 'from-red-500/10 to-transparent', trendBad: true },
-    { label: 'Resolution Rate', value: 76, suffix: '%', trend: '+4.2%', icon: CheckCircle, color: 'text-emerald-600', bg: 'bg-emerald-50', gradient: 'from-emerald-500/10 to-transparent', trendBad: false },
+    { label: 'Resolution Rate', value: resolutionRate, suffix: '%', trend: '+4.2%', icon: CheckCircle, color: 'text-emerald-600', bg: 'bg-emerald-50', gradient: 'from-emerald-500/10 to-transparent', trendBad: false },
     { label: 'Avg Resolve Time', value: 48, suffix: 'h', trend: '-12%', icon: Clock, color: 'text-blue-600', bg: 'bg-blue-50', gradient: 'from-blue-500/10 to-transparent', trendBad: false },
     { label: 'Infra Health', value: cityStats.score, suffix: '/100', trend: '+1.5', icon: Activity, color: 'text-teal-600', bg: 'bg-teal-50', gradient: 'from-teal-500/10 to-transparent', trendBad: false },
   ];
@@ -251,7 +295,7 @@ export function Dashboard() {
           <div className="h-72 w-full relative z-10">
             {loading ? <div className="skeleton-box w-full h-full" /> : (
               <ResponsiveContainer width="100%" height="100%">
-                <AreaChart data={trendData} margin={{ top: 10, right: 10, bottom: 0, left: -20 }}>
+                <AreaChart data={trendDataAPI} margin={{ top: 10, right: 10, bottom: 0, left: -20 }}>
                   <defs>
                     <linearGradient id="gradReports" x1="0" y1="0" x2="0" y2="1">
                       <stop offset="5%" stopColor="#1e3a5f" stopOpacity={0.2} />
@@ -284,7 +328,7 @@ export function Dashboard() {
              <div className="space-y-4">{[1,2,3,4,5,6].map(i => <div key={i} className="skeleton-box h-8 w-full" />)}</div>
           ) : (
             <div className="space-y-4">
-              {categoryData.map((cat, i) => (
+              {liveCategoryData.map((cat, i) => (
                 <div key={i} className="relative group/item">
                   <div className="flex justify-between items-center mb-1.5">
                     <span className="text-xs font-bold text-slate-600 group-hover/item:text-slate-900 transition-colors">{cat.name}</span>
@@ -293,7 +337,7 @@ export function Dashboard() {
                   <div className="h-2 bg-slate-100 rounded-full overflow-hidden border border-slate-200/50 shadow-inner">
                     <motion.div
                       initial={{ width: 0 }}
-                      animate={{ width: `${(cat.value / 450) * 100}%` }}
+                      animate={{ width: `${(cat.value / maxCategoryValue) * 100}%` }}
                       transition={{ duration: 1, delay: i * 0.1, type: "spring" }}
                       className="h-full rounded-full shadow-[0_0_8px_rgba(0,0,0,0.2)]"
                       style={{ background: cat.color }}
@@ -306,7 +350,7 @@ export function Dashboard() {
         </Card>
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+      <div className="grid grid-cols-1 gap-6">
         {/* Top Neighborhoods */}
         <Card glass className="p-6 hover:shadow-xl transition-all duration-300">
           <div className="flex justify-between items-center mb-6">

@@ -1,10 +1,11 @@
-import React, { useState } from 'react';
-import { Card } from '../components/ui/Card';
-import { Badge } from '../components/ui/Badge';
-import { SlidersHorizontal, MapPin, X, AlertTriangle, Filter, Layers } from 'lucide-react';
+import { useState, useEffect } from 'react';
+import { Card } from '../components/ui/card';
+import { Badge } from '../components/ui/badge';
+import { MapPin, X, Filter, Layers, Loader2 } from 'lucide-react';
 import { useCity } from '../context/CityContext';
 import { motion, AnimatePresence } from 'motion/react';
-import { cn } from '../components/ui/Button';
+import { cn } from '../components/ui/button';
+import { api } from '../api/api';
 
 const POINTS = [
   { id: 1, top: '38%', left: '32%', severity: 'critical', type: 'Severe Pothole Cluster', time: '1h ago', location: 'Main Arterial Road', category: 'Pothole', desc: 'Multiple deep potholes causing vehicle damage. Road section spanning ~50m.' },
@@ -20,20 +21,53 @@ const POINTS = [
 const FILTER_CATEGORIES = ['All', 'Pothole', 'Garbage', 'Broken Streetlight', 'Waterlogging', 'Drainage Problem', 'Road Damage', 'Water Leakage'];
 const FILTER_SEVERITY = ['All', 'critical', 'moderate', 'minor'];
 
-export function MapPage() {
+export default function MapPage() {
   const { city } = useCity();
-  const [selectedPoint, setSelectedPoint] = useState<number | null>(null);
+  const [selectedPoint, setSelectedPoint] = useState<any | null>(null);
   const [categoryFilter, setCategoryFilter] = useState('All');
   const [severityFilter, setSeverityFilter] = useState('All');
   const [showFilters, setShowFilters] = useState(false);
+  
+  const [points, setPoints] = useState<any[]>(POINTS);
+  const [loading, setLoading] = useState(true);
 
-  const filteredPoints = POINTS.filter(p => {
+  useEffect(() => {
+    let mounted = true;
+    setLoading(true);
+    api.getReports({ city }).then(data => {
+      if (mounted) {
+        if (data.reports.length > 0) {
+          setPoints(data.reports.map((r: typeof data.reports[number]) => {
+            const seed = r.id.split('').reduce((a: number, b: string) => a + b.charCodeAt(0), 0);
+            return {
+              id: r.id,
+              top: `${15 + (seed % 70)}%`,
+              left: `${15 + ((seed * 7) % 70)}%`,
+              severity: r.severity === 'high' || r.severity === 'critical' ? 'critical' : r.severity === 'low' ? 'minor' : 'moderate',
+              type: r.issue_type,
+              time: 'Recently',
+              location: r.city,
+              category: r.issue_type,
+              desc: r.description || `Reported ${r.issue_type.replace('_', ' ')} in ${r.city}.`
+            };
+          }));
+        }
+        setLoading(false);
+      }
+    }).catch(err => {
+      console.error(err);
+      if (mounted) setLoading(false);
+    });
+    return () => { mounted = false; };
+  }, [city]);
+
+  const filteredPoints = points.filter(p => {
     const catMatch = categoryFilter === 'All' || p.category === categoryFilter;
     const sevMatch = severityFilter === 'All' || p.severity === severityFilter;
     return catMatch && sevMatch;
   });
 
-  const selectedPt = selectedPoint !== null ? POINTS.find(p => p.id === selectedPoint) : null;
+  const selectedPt = selectedPoint !== null ? points.find(p => p.id === selectedPoint) : null;
 
   const severityColor = (sev: string) => {
     if (sev === 'critical') return 'bg-red-500';
@@ -48,9 +82,9 @@ export function MapPage() {
   };
 
   const counts = {
-    critical: POINTS.filter(p => p.severity === 'critical').length,
-    moderate: POINTS.filter(p => p.severity === 'moderate').length,
-    minor: POINTS.filter(p => p.severity === 'minor').length,
+    critical: points.filter(p => p.severity === 'critical').length,
+    moderate: points.filter(p => p.severity === 'moderate').length,
+    minor: points.filter(p => p.severity === 'minor').length,
   };
 
   return (
@@ -142,8 +176,14 @@ export function MapPage() {
           </button>
         </div>
 
-        {/* Markers */}
-        {filteredPoints.map((point, i) => (
+        {loading ? (
+          <div className="absolute inset-0 flex items-center justify-center z-10">
+            <Loader2 className="w-10 h-10 text-[#1e3a5f] animate-spin" />
+          </div>
+        ) : (
+          <>
+            {/* Markers */}
+            {filteredPoints.map((point, i) => (
           <motion.div
             key={point.id}
             initial={{ opacity: 0, scale: 0 }}
@@ -169,6 +209,8 @@ export function MapPage() {
             </div>
           </motion.div>
         ))}
+          </>
+        )}
 
         {/* Selected point popup */}
         <AnimatePresence>
@@ -233,7 +275,7 @@ export function MapPage() {
             ))}
           </div>
           <div className="mt-3 pt-3 border-t border-slate-100 text-[10px] text-slate-400 font-semibold text-center">
-            {filteredPoints.length} / {POINTS.length} shown
+            {filteredPoints.length} / {points.length} shown
           </div>
         </div>
       </Card>

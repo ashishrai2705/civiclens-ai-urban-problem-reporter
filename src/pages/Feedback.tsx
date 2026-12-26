@@ -1,10 +1,10 @@
-import React, { useState } from 'react';
+import { useState, FormEvent } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
-import { Card } from '../components/ui/Card';
-import { Button } from '../components/ui/Button';
+import { Card } from '../components/ui/card';
+import { Button } from '../components/ui/button';
 import { MessageSquare, Check, Mail, User, MapPin, FileText } from 'lucide-react';
 import { useCity, CITIES } from '../context/CityContext';
-import { cn } from '../components/ui/Button';
+import { cn } from '../components/ui/button';
 
 type FeedbackType = 'General Feedback' | 'Bug Report' | 'Feature Request' | 'Partnership Inquiry' | 'Government Integration';
 
@@ -31,7 +31,7 @@ interface FormErrors {
   type?: string;
 }
 
-export function Feedback() {
+export default function Feedback() {
   const { city } = useCity();
   const [form, setForm] = useState<FormState>({
     name: '',
@@ -56,7 +56,7 @@ export function Feedback() {
     return Object.keys(newErrors).length === 0;
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = (e: FormEvent) => {
     e.preventDefault();
     if (!validate()) return;
     setLoading(true);

@@ -1,5 +1,5 @@
-import React, { HTMLAttributes } from 'react';
-import { cn } from './Button';
+import { HTMLAttributes } from 'react';
+import { cn } from './button';
 
 interface BadgeProps extends HTMLAttributes<HTMLSpanElement> {
   variant?: 'success' | 'warning' | 'error' | 'info' | 'neutral' | 'purple';

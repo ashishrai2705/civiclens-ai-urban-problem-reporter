@@ -1,10 +1,9 @@
-import React from 'react';
 import { Link } from 'react-router';
 import { motion } from 'motion/react';
 import { useCity } from '../context/CityContext';
-import { Card } from '../components/ui/Card';
-import { Button } from '../components/ui/Button';
-import { Badge } from '../components/ui/Badge';
+import { Card } from '../components/ui/card';
+import { Button } from '../components/ui/button';
+import { Badge } from '../components/ui/badge';
 import { AnimatedCounter } from '../components/AnimatedCounter';
 import {
   LayoutDashboard, MapPin, ShieldCheck, Zap, Users, TrendingUp,
@@ -12,10 +11,10 @@ import {
 } from 'lucide-react';
 
 const PLATFORM_STATS = [
-  { value: 24900, label: 'Issues Reported', suffix: '+', icon: AlertCircle, color: 'text-blue-600', bgColor: 'highlight-blue' },
-  { value: 18400, label: 'Issues Resolved', suffix: '+', icon: CheckCircle2, color: 'text-emerald-600', bgColor: 'highlight-green' },
-  { value: 76, label: 'Resolution Rate', suffix: '%', icon: TrendingUp, color: 'text-violet-600', bgColor: 'highlight-amber' },
-  { value: 48, label: 'Avg. Resolve Time', suffix: 'h', icon: Clock, color: 'text-amber-600', bgColor: 'highlight-red' },
+  { value: 24900, label: 'Issues Reported', suffix: '+', icon: AlertCircle, color: 'text-blue-600', bg: 'bg-blue-50' },
+  { value: 18400, label: 'Issues Resolved', suffix: '+', icon: CheckCircle2, color: 'text-emerald-600', bg: 'bg-emerald-50' },
+  { value: 76, label: 'Resolution Rate', suffix: '%', icon: TrendingUp, color: 'text-violet-600', bg: 'bg-violet-50' },
+  { value: 48, label: 'Avg. Resolve Time', suffix: 'h', icon: Clock, color: 'text-amber-600', bg: 'bg-amber-50' },
 ];
 
 const FEATURES = [
@@ -33,7 +32,7 @@ const HOW_IT_WORKS = [
   { step: '03', title: 'Track Resolution', desc: 'Monitor status updates in real-time as the city works to resolve the issue.', color: 'bg-violet-600' },
 ];
 
-export function Home() {
+export default function Home() {
   const { city } = useCity();
 
   return (

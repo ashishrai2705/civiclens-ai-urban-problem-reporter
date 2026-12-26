@@ -4,11 +4,27 @@ import {
   Upload, MapPin, Search, Check, ChevronRight, AlertTriangle,
   Phone, FileText, Cpu, Building2, Gauge, ShieldAlert, CheckCircle2, X
 } from 'lucide-react';
-import { Card } from '../components/ui/Card';
-import { Button } from '../components/ui/Button';
-import { Badge } from '../components/ui/Badge';
+import { Card } from '../components/ui/card';
+import { Button } from '../components/ui/button';
+import { Badge } from '../components/ui/badge';
 import { useCity } from '../context/CityContext';
-import { cn } from '../components/ui/Button';
+import { cn } from '../components/ui/button';
+import { api } from '../api/api';
+import { Loader2 } from 'lucide-react';
+import { toast } from 'sonner';
+
+const CITY_COORDS: Record<string, [number, number]> = {
+  Delhi: [28.6139, 77.2090],
+  Mumbai: [19.0760, 72.8777],
+  Bangalore: [12.9716, 77.5946],
+  Kolkata: [22.5726, 88.3639],
+  Jaipur: [26.9124, 75.7873],
+  Varanasi: [25.3176, 82.9739],
+  Hyderabad: [17.3850, 78.4867],
+  Chennai: [13.0827, 80.2707],
+  Ahmedabad: [23.0225, 72.5714],
+  Pune: [18.5204, 73.8567],
+};
 
 // ─── Data ────────────────────────────────────────────────────────────────────
 
@@ -146,7 +162,7 @@ function AIDetectionPanel({ result }: { result: AIResult }) {
 
 // ─── Main Report Component ────────────────────────────────────────────────────
 
-export function Report() {
+export default function Report() {
   const { city } = useCity();
   const [step, setStep] = useState(1);
   const [image, setImage] = useState<string | null>(null);
@@ -159,10 +175,13 @@ export function Report() {
   const [ward, setWard] = useState('');
   const [contact, setContact] = useState('');
   const [submitted, setSubmitted] = useState(false);
+  const [actualFile, setActualFile] = useState<File | null>(null);
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
   const processImage = useCallback((file: File) => {
     const imgUrl = URL.createObjectURL(file);
     setImage(imgUrl);
+    setActualFile(file);
     setAiAnalyzing(true);
     setTimeout(() => {
       const categories = ['Pothole', 'Road Damage', 'Waterlogging', 'Garbage', 'Broken Streetlight'];
@@ -193,8 +212,44 @@ export function Report() {
     if (file && file.type.startsWith('image/')) processImage(file);
   }, [processImage]);
 
-  const handleSubmit = () => {
-    setSubmitted(true);
+  const handleSubmit = async () => {
+    if (!selectedCategory || !selectedSeverity) return;
+    
+    setIsSubmitting(true);
+    try {
+      const formData = new FormData();
+      const backendCategoryMap: Record<string, string> = {
+        'Pothole': 'pothole',
+        'Garbage': 'garbage',
+        'Broken Streetlight': 'broken_streetlight',
+        'Water Leakage': 'water_leakage',
+        'Drainage Problem': 'drainage',
+        'Road Damage': 'road_damage',
+        'Waterlogging': 'waterlogging'
+      };
+      formData.append('issue_type', backendCategoryMap[selectedCategory] || 'pothole');
+      formData.append('city', city);
+      
+      const [baseLat, baseLng] = CITY_COORDS[city] ?? [28.6139, 77.2090];
+      formData.append('latitude', (baseLat + (Math.random() - 0.5) * 0.08).toFixed(6));
+      formData.append('longitude', (baseLng + (Math.random() - 0.5) * 0.08).toFixed(6));
+
+      const mappedSeverity = selectedSeverity === 'critical' ? 'critical' : selectedSeverity === 'moderate' ? 'medium' : 'low';
+      formData.append('severity', mappedSeverity);
+
+      if (ward) formData.append('locality', ward);
+      if (description) formData.append('description', description);
+      if (actualFile) formData.append('image', actualFile);
+
+      await api.createReport(formData);
+      toast.success('Report submitted successfully!');
+      setSubmitted(true);
+    } catch (e: any) {
+      console.error(e);
+      toast.error(e?.response?.data?.detail || 'Failed to submit report. Please ensure you are signed in and the backend is running.');
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   const STEPS = ['Upload Evidence', 'Categorize & Locate', 'Confirm & Submit'];
@@ -526,11 +581,11 @@ export function Report() {
               )}
 
               <div className="flex gap-3">
-                <Button variant="outline" onClick={() => setStep(2)} className="flex-1">
+                <Button variant="outline" onClick={() => setStep(2)} className="flex-1" disabled={isSubmitting}>
                   Back to Edit
                 </Button>
-                <Button variant="primary" onClick={handleSubmit} className="flex-1">
-                  Submit Report
+                <Button variant="primary" onClick={handleSubmit} className="flex-1" disabled={isSubmitting}>
+                  {isSubmitting ? <Loader2 className="w-4 h-4 animate-spin mx-auto" /> : 'Submit Report'}
                 </Button>
               </div>
             </Card>
